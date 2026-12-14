@@ -1,0 +1,41 @@
+name: Companion Studio transcription
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: companion-transcription
+  cancel-in-progress: false
+jobs:
+  transcribe:
+    if: github.event_name == 'workflow_dispatch' || vars.STUDIO_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install worker dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone ffmpeg python3-venv
+          python3 -m venv "$RUNNER_TEMP/studio-venv"
+          "$RUNNER_TEMP/studio-venv/bin/pip" -q install 'faster-whisper==1.2.1'
+      - name: Process one approved recording
+        env:
+          RCLONE_CONFIG_TEXT: ${{ secrets.RCLONE_CONFIG_TEXT }}
+          STUDIO_ENABLED: ${{ vars.STUDIO_ENABLED }}
+          RCLONE_CONFIG: ${{ runner.temp }}/studio-rclone.conf
+        run: |
+          set -eu
+          if [ -z "$RCLONE_CONFIG_TEXT" ]; then
+            echo 'Missing RCLONE_CONFIG_TEXT repository secret.'
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$RCLONE_CONFIG_TEXT" > "$RCLONE_CONFIG"
+          unset RCLONE_CONFIG_TEXT
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          "$RUNNER_TEMP/studio-venv/bin/python" worker.py
