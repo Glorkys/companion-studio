@@ -1,0 +1,7 @@
+{
+  "permission_confirmed": false,
+  "permission_basis": "Actual license or creator permission to transcribe and use the audio",
+  "source_id": "stable-recording-id",
+  "source_url": "https://example.com/recording",
+  "title": "Recording title"
+}
